@@ -56,7 +56,19 @@ export function apply_row_formats(
                 : percent
                   ? "%"
                   : "";
-        map.set(JSON.stringify(entry.path), { decimals, prefix, suffix });
+        const columns = Array.isArray(entry.columns)
+            ? new Set(
+                  entry.columns.filter(
+                      (column): column is string => typeof column === "string",
+                  ),
+              )
+            : null;
+        map.set(JSON.stringify(entry.path), {
+            decimals,
+            prefix,
+            suffix,
+            columns,
+        });
     }
 
     this._row_formats = map;
@@ -68,13 +80,16 @@ export function apply_row_formats(
 /**
  * [perspective-fortis] Format `val` with the row's declared format when
  * `setRowFormats()` is active. Rows without a declared format (such as group
- * rows whose children have different units) render empty (`""`).
+ * rows whose children have different units) render empty (`""`). A format
+ * limited to some columns (`RowFormat.columns`) returns `undefined` for the
+ * others, which keep their column's formatter.
  */
 function format_row_cell(
     model: DatagridModel,
+    title: string,
     row_path: unknown[],
     val: unknown,
-): string | null {
+): string | null | undefined {
     if (!Array.isArray(row_path) || row_path.length === 0) {
         return "";
     }
@@ -82,6 +97,10 @@ function format_row_cell(
     const fmt = model._row_formats.get(JSON.stringify(row_path));
     if (!fmt) {
         return "";
+    }
+
+    if (fmt.columns !== null && !fmt.columns.has(title)) {
+        return undefined;
     }
 
     if (val === null) {
@@ -144,7 +163,10 @@ export function format_cell(
         this._row_formats &&
         this._row_formats.size > 0
     ) {
-        return format_row_cell(this, row_path, val);
+        const formatted = format_row_cell(this, title, row_path, val);
+        if (formatted !== undefined) {
+            return formatted;
+        }
     }
 
     if (val === null) {

@@ -539,6 +539,12 @@ export interface RowFormat {
      * `suffix` to `"%"`).
      */
     percent?: boolean;
+    /**
+     * The column names (as in `columns`, without the `split_by` path) whose
+     * cells take this format. The row's other cells keep their column's
+     * formatter. Absent: every numeric cell of the row.
+     */
+    columns?: string[];
 }
 
 /** [perspective-fortis] Resolved entry stored in `DatagridModel._row_formats`. */
@@ -546,6 +552,8 @@ export interface ResolvedRowFormat {
     decimals: number;
     prefix: string;
     suffix: string;
+    /** `RowFormat.columns`, or `null` for every column. */
+    columns: Set<string> | null;
 }
 
 export type Schema = Record<string, ColumnType>;
