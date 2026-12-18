@@ -20,7 +20,17 @@ const IGNORE_PATHS = fs_sync
     .split("\n")
     .map((x) => x.trim())
     .filter((x) => x.length > 0 && !x.startsWith("#"))
-    .concat(["llvm/*", "cmake/*", "pnpm-lock.yaml", "pnpm-workspace.yaml"]);
+    // [perspective-fortis] `rust/vendor/*` is third-party source (the patched
+    // Yew): `lint` must not flag it and `fix` must not rewrite its headers
+    // (that would stamp the wrong license and strip the `//!` crate docs that
+    // Yew's `#![deny(missing_docs)]` requires).
+    .concat([
+        "llvm/*",
+        "cmake/*",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "rust/vendor/*",
+    ]);
 
 const FIX_PATHS = [
     ["**/*.rs", ["//", "/*", " *", " */"]],

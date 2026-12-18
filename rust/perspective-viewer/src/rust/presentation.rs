@@ -709,6 +709,45 @@ impl Presentation {
         Ok(())
     }
 
+    /// [perspective-fortis] Release what the root component injected into
+    /// this `Presentation` and the host listeners it registered itself, so it
+    /// can be dropped when the viewer is deleted (see
+    /// `PerspectiveViewer::destroy`). The `on_eject` listener set up by the
+    /// element is not handled here: it is released when the element struct
+    /// drops.
+    ///
+    /// - the callbacks injected by the root (`on_dragstart` captures a clone
+    ///   of this very `Presentation` — an `Rc` cycle);
+    /// - the `dragend` closures registered during a drag, which capture a
+    ///   clone of `self` and are not released by `notify_drag_end`;
+    /// - the host `pointerdown` listener: once this struct can die, its
+    ///   closure would be destroyed while still attached to the element, and
+    ///   a later `pointerdown` on a deleted-but-still-connected viewer would
+    ///   throw "closure invoked after being dropped".
+    pub fn dispose(&self) {
+        self.on_is_workspace_changed.borrow_mut().take();
+        self.on_dragstart.borrow_mut().take();
+        self.on_dragend.borrow_mut().take();
+        self.drag_target.borrow_mut().take();
+        if let Some(closure) = self.host_dragend.borrow_mut().take() {
+            let _ = self
+                .viewer_elem
+                .remove_event_listener_with_callback("dragend", closure.as_ref().unchecked_ref());
+        }
+
+        if let Some((target, closure)) = self.source_dragend.borrow_mut().take() {
+            let _ = target
+                .remove_event_listener_with_callback("dragend", closure.as_ref().unchecked_ref());
+        }
+
+        if let Some(closure) = self.host_pointerdown.borrow_mut().take() {
+            let _ = self.viewer_elem.remove_event_listener_with_callback(
+                "pointerdown",
+                closure.as_ref().unchecked_ref(),
+            );
+        }
+    }
+
     fn register_host_pointerdown(&self) {
         let closure = Closure::wrap(Box::new(move |event: PointerEvent| {
             if closest_draggable(&event).is_some()

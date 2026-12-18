@@ -405,5 +405,28 @@ impl Component for PerspectiveViewer {
         self.render(ctx)
     }
 
-    fn destroy(&mut self, _ctx: &Context<Self>) {}
+    // [perspective-fortis] The root injects callbacks INTO the engine handles
+    // (`inject_active_callbacks` / `inject_shared_callbacks`), and each of those
+    // callbacks captures a clone of the very handle that stores it:
+    // `Renderer -> on_render_limits_changed -> Callback -> Renderer`, the same
+    // for `Session` (`on_stats_changed`, `on_table_errored`) and for
+    // `Presentation` (`on_dragstart`). Nothing broke those `Rc` cycles when the
+    // viewer was deleted (this `destroy` was empty), so every
+    // `<perspective-viewer>` ever created stayed alive forever after
+    // `delete()`: the leaked `Renderer` and `Presentation` each hold the host
+    // element (and with it the whole DOM subtree), and the leaked `Renderer`
+    // keeps its render timer's `visibilitychange` listener on the document.
+    // Measured in the Fortis app (2026-12-18): one viewer, ~700 DOM nodes and
+    // one document listener leaked per analytic table closed. `destroy` is
+    // the symmetric place to `create`: clear the callbacks `create` injected.
+    // The active pair is cleared too because `retarget_active` only clears the
+    // pair it is LEAVING. NOT handled here (pre-existing): the host
+    // `perspective-global-filter` / `perspective-click` listeners attached in
+    // `rendered` stay on the element; they only matter if the same element is
+    // re-mounted after a full `eject()`.
+    fn destroy(&mut self, ctx: &Context<Self>) {
+        clear_active_callbacks(&self.active_session, &self.active_renderer);
+        clear_active_callbacks(&self.empty_session, &self.empty_renderer);
+        ctx.props().presentation.dispose();
+    }
 }

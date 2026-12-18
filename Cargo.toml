@@ -32,6 +32,8 @@ members = [
     "rust/perspective-viewer",
     "examples/rust-axum",
 ]
+# [perspective-fortis] The patched Yew is a dependency, not a workspace member.
+exclude = ["rust/vendor/yew"]
 
 [profile.dev]
 panic = "abort"
@@ -54,3 +56,7 @@ perspective-js = { path = "rust/perspective-js" }
 perspective = { path = "rust/perspective" }
 perspective-viewer = { path = "rust/perspective-viewer" }
 perspective-python = { path = "rust/perspective-python" }
+# [perspective-fortis] Yew 0.23.0 with a small patch (one file): the app's host event
+# listeners no longer keep the host alive after the app is destroyed (every
+# `<perspective-viewer>` ever created leaked). See rust/vendor/yew/README-FORTIS.md.
+yew = { path = "rust/vendor/yew" }
